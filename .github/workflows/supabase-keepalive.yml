@@ -1,0 +1,24 @@
+# Keeps the free Supabase project (hunter logins, admin dashboard, request forms)
+# from pausing after 7 days without activity. Pings it every 2 days.
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: "17 13 */2 * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase
+        run: |
+          code=$(curl -s -o /tmp/out.txt -w "%{http_code}" -X POST \
+            "https://qedycubdmltvwwfljmln.supabase.co/rest/v1/rpc/keepalive" \
+            -H "apikey: sb_publishable_Vz20mw6u-wcYkrNUPv99iQ_VdWYbydj" \
+            -H "Content-Type: application/json" \
+            -d '{"p_source":"github"}')
+          echo "HTTP $code"; cat /tmp/out.txt; echo
+          test "$code" = "200"
