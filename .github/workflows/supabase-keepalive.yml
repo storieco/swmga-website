@@ -1,10 +1,12 @@
 # Keeps the free Supabase project (hunter logins, admin dashboard, request forms)
-# from pausing after 7 days without activity. Pings it every 2 days.
+# from pausing. Supabase pauses free projects with too little database activity
+# over a week ("a few requests a day is usually enough"), so this runs every
+# 3 hours (about 8 times a day) and makes several real database calls each time.
 name: Supabase keep-alive
 
 on:
   schedule:
-    - cron: "17 13 */2 * *"
+    - cron: "17 */3 * * *"
   workflow_dispatch:
 
 permissions: {}
@@ -15,10 +17,14 @@ jobs:
     steps:
       - name: Ping Supabase
         run: |
-          code=$(curl -s -o /tmp/out.txt -w "%{http_code}" -X POST \
-            "https://qedycubdmltvwwfljmln.supabase.co/rest/v1/rpc/keepalive" \
-            -H "apikey: sb_publishable_Vz20mw6u-wcYkrNUPv99iQ_VdWYbydj" \
-            -H "Content-Type: application/json" \
-            -d '{"p_source":"github"}')
-          echo "HTTP $code"; cat /tmp/out.txt; echo
-          test "$code" = "200"
+          URL="https://qedycubdmltvwwfljmln.supabase.co/rest/v1/rpc/keepalive"
+          KEY="sb_publishable_Vz20mw6u-wcYkrNUPv99iQ_VdWYbydj"
+          ok=0
+          for i in 1 2 3; do
+            code=$(curl -s -o /tmp/out.txt -w "%{http_code}" --retry 3 --retry-delay 20 -X POST "$URL" \
+              -H "apikey: $KEY" -H "Content-Type: application/json" -d '{"p_source":"github"}')
+            echo "ping $i: HTTP $code $(cat /tmp/out.txt)"
+            [ "$code" = "200" ] && ok=$((ok+1))
+            sleep 15
+          done
+          test "$ok" -ge 1
